@@ -48,7 +48,13 @@ export function buildItems(accounts: Account[], events: AccountEvents[] | null, 
   for (const b of bookings) {
     if (b.status !== "confirmed") continue;
     if (b.write_account_id && detailed.has(b.write_account_id)) continue; // already shown as a real event
-    items.push({ key: `booking:${b.id}`, start: Date.parse(b.start_at), end: Date.parse(b.end_at), allDay: false, title: `${b.guest_name} (booked)`, color: "#0f172a", booking: b });
+    const acc = accounts.find((a) => a.id === b.write_account_id);
+    // No write account means the calendar event (invite + Meet link) was never created.
+    items.push({
+      key: `booking:${b.id}`, start: Date.parse(b.start_at), end: Date.parse(b.end_at), allDay: false,
+      title: acc ? `${b.guest_name} (booked)` : `${b.guest_name} · not in calendar`,
+      color: acc ? acc.color : "#b45309", booking: b,
+    });
   }
   return items;
 }
@@ -271,6 +277,9 @@ export function EventDetails({ item, tz, onClose }: { item: Item; tz: string; on
             )}
             {item.booking && (
               <div className="meta"><IconClock />Booked via your link by {item.booking.guest_name} ({item.booking.guest_email})</div>
+            )}
+            {item.booking && !item.booking.write_account_id && !item.booking.meeting_url && (
+              <div className="alert warn small">This booking isn't in your calendar, so {item.booking.guest_name} has no invite or meeting link. Send them one from your calendar.</div>
             )}
             {ev?.organizer && <p className="small muted">Organised by {ev.organizer}</p>}
             {ev?.declined && <span className="badge red" style={{ alignSelf: "flex-start" }}>You declined</span>}

@@ -49,12 +49,18 @@ export function useAppLoader(userId: string | undefined) {
       supabase.from("calendars").select("id,account_id,name,can_write,check_conflicts"),
       supabase.from("links").select("*").order("created_at"),
     ]);
-    setData({
-      profile,
-      accounts: (acc.data ?? []) as AccountLite[],
-      calendars: (cal.data ?? []) as CalendarRow[],
-      links: (links.data ?? []) as LinkRow[],
-    });
+    const accounts = (acc.data ?? []) as AccountLite[];
+    const calendars = (cal.data ?? []) as CalendarRow[];
+    let linkRows = (links.data ?? []) as LinkRow[];
+    // A link loses its "add bookings to" calendar when that calendar is removed (e.g. disconnect and reconnect).
+    // Without one, bookings get no calendar event, invite or Meet link, so point such links at a default calendar.
+    const fallback = defaultWriteCalendar(profile, accounts, calendars);
+    const orphans = fallback ? linkRows.filter((l) => !l.team_id && l.user_id === userId && !calendars.some((c) => c.id === l.write_calendar_id)) : [];
+    if (fallback && orphans.length) {
+      const { error: upErr } = await supabase.from("links").update({ write_calendar_id: fallback }).in("id", orphans.map((l) => l.id));
+      if (!upErr) linkRows = linkRows.map((l) => (orphans.some((o) => o.id === l.id) ? { ...l, write_calendar_id: fallback } : l));
+    }
+    setData({ profile, accounts, calendars, links: linkRows });
   }, [userId]);
 
   useEffect(() => {
@@ -62,6 +68,14 @@ export function useAppLoader(userId: string | undefined) {
   }, [reload]);
 
   return { data, error, reload };
+}
+
+/** The calendar new bookings go into by default: the account matching the sign-in email, else the first one connected. */
+export function defaultWriteCalendar(profile: Profile, accounts: AccountLite[], calendars: CalendarRow[]): string | null {
+  const writable = calendars.filter((c) => c.can_write);
+  const byAcc = (a: AccountLite | undefined) => (a ? writable.find((c) => c.account_id === a.id) : undefined);
+  const ok = accounts.filter((a) => a.status !== "revoked");
+  return (byAcc(ok.find((a) => a.email === profile.email)) ?? ok.map(byAcc).find(Boolean) ?? writable[0])?.id ?? null;
 }
 
 export function useToast() {

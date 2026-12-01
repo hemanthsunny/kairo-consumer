@@ -114,6 +114,11 @@ export function LinkCard({ link: l, url, onEdit, onToggle, onClose, onExtend, ex
           <a className="small truncate" href={url} target="_blank" rel="noreferrer" style={{ display: "block", marginTop: 4 }}>
             {url.replace(/^https?:\/\//, "")}
           </a>
+          {!acc && (
+            <p className="small" style={{ marginTop: 6, color: "var(--red)" }}>
+              Not adding bookings to any calendar, so guests get no invite or Meet link.{canManage && onEdit ? <> <button type="button" className="btn ghost sm" style={{ padding: "0 4px", color: "inherit", textDecoration: "underline" }} onClick={onEdit}>Choose a calendar</button></> : null}
+            </p>
+          )}
           {acc && <p className="small muted" style={{ marginTop: 6 }}>Books into <i className="dot" style={{ display: "inline-block", background: acc.color, width: 8, height: 8 }} /> {acc.label} ({acc.email})</p>}
         </div>
         <div className="row wrap">
